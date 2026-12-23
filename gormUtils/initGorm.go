@@ -3,6 +3,7 @@ package gormUtils
 import (
 	log "log"
 	"log/slog"
+	"strings"
 	"time"
 
 	"github.com/nogolang/common-utils-go/configUtils"
@@ -13,6 +14,18 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/schema"
 )
+
+// ParseSqlLogLevel gorm.logLevel 配置值转换为常规 SQL 日志的 slog 级别。
+// info/debug 显示常规 SQL；warn/error/缺省/非法值隐藏常规 SQL，
+// 慢 SQL 和 SQL 错误仍分别以 Warn、Error 输出。
+func ParseSqlLogLevel(s string) slog.Level {
+	switch strings.ToLower(strings.TrimSpace(s)) {
+	case "info", "debug":
+		return slog.LevelInfo
+	default:
+		return slog.LevelDebug
+	}
+}
 
 // 初始化gorm的配置
 func getGormConfigCommon(logger *slog.Logger, allConfig *configUtils.CommonConfig) *gorm.Config {
@@ -36,7 +49,7 @@ func getGormConfigCommon(logger *slog.Logger, allConfig *configUtils.CommonConfi
 			slogGorm.WithTraceAll(), // trace all messages，此时才会打印默认的
 			slogGorm.WithSlowThreshold(time.Duration(allConfig.Gorm.SlowSqlMillSecond)*time.Millisecond),
 			slogGorm.WithSourceField(""), //不打印文件行，因为打印的是插件的行数，不是业务的
-			slogGorm.SetLogLevel(slogGorm.DefaultLogType, slog.LevelInfo),
+			slogGorm.SetLogLevel(slogGorm.DefaultLogType, ParseSqlLogLevel(allConfig.Gorm.LogLevel)),
 			slogGorm.SetLogLevel(slogGorm.ErrorLogType, slog.LevelError),
 			slogGorm.SetLogLevel(slogGorm.SlowQueryLogType, slog.LevelWarn),
 			slogGorm.WithContextValue("traceId", "traceId"),
